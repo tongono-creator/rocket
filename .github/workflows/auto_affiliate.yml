@@ -20,7 +20,8 @@ permissions:
 jobs:
   reconcile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Above LOOP_SECONDS, below GitHub's 360 minute job limit.
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,25 +35,14 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-      - name: Reconcile facebook affiliate comments
-        id: facebook
-        continue-on-error: true
+      - name: Reconcile affiliate comments
         env:
           AFFILIATE_STATE_BRANCH: main
+          AFFILIATE_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'publish' }}
+          # Manual runs do one pass; automatic runs stay for 5 hours.
+          LOOP_SECONDS: ${{ github.event_name == 'workflow_dispatch' && '0' || '18000' }}
+          INTERVAL_SECONDS: '600'
           PAGE_ACCESS_TOKEN: ${{ secrets.PAGE_ACCESS_TOKEN }}
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
           THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
-        run: python auto_affiliate.py --platform facebook --config auto_affiliate_config.json --state auto_affiliate_state.json --${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'publish' }} --git-state
-      - name: Reconcile threads affiliate comments
-        id: threads
-        continue-on-error: true
-        env:
-          AFFILIATE_STATE_BRANCH: main
-          PAGE_ACCESS_TOKEN: ${{ secrets.PAGE_ACCESS_TOKEN }}
-          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
-          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
-        run: python auto_affiliate.py --platform threads --config auto_affiliate_config.json --state auto_affiliate_state.json --${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'publish' }} --git-state
-
-      - name: Report any channel failure
-        if: steps.facebook.outcome == 'failure' || steps.threads.outcome == 'failure'
-        run: exit 1
+        run: bash auto_affiliate_loop.sh
