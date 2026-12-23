@@ -22,7 +22,14 @@ def validate_affiliate_policy(config):
     return seen
 
 
+def is_affiliate_opted_out(post,config):
+    """True for posts the page owner wants without any sales comment."""
+    blocked={str(x).rsplit('_',1)[-1] for x in config.get('no_affiliate_post_ids',[])}
+    return any(str(x).rsplit('_',1)[-1] in blocked for x in [post.get('id'),*post.get('aliases',[])] if x)
+
+
 def affiliate_skip_reason(post,config):
+    if is_affiliate_opted_out(post,config):return 'affiliate_opted_out'
     selected=validate_affiliate_policy(config)
     if selected is None:return None
     fullkeys={str(x) for x in [post.get('id'),*post.get('aliases',[])] if x}

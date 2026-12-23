@@ -296,6 +296,14 @@ def post_reply_comment(comment_id, text, attachment_url=None):
         print(f"Error posting reply: {e}")
     return None
 
+def is_affiliate_opted_out_post(post_id):
+    """โพสต์ที่ Tong สั่งไม่ให้แปะคอมเมนต์ขาย (no_affiliate_post_ids ใน auto_affiliate_config.json)"""
+    import json
+    from affiliate_post_policy import is_affiliate_opted_out
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto_affiliate_config.json")
+    with open(path, encoding="utf-8") as f:
+        return is_affiliate_opted_out({"id": post_id}, json.load(f)["facebook"])
+
 def has_affiliate_comment(comments, page_id):
     """ตรวจสอบว่าแอดมินเคยโพสต์ลิงก์ affiliate หรือลิงก์ชี้เป้าใดๆ ในโพสต์นี้แล้วหรือยัง"""
     if comments is None:
@@ -455,6 +463,8 @@ if __name__ == "__main__":
             has_existing_link = "ดูลิ้งในคอมเมนต์" in post_text or "shopee" in post_text.lower() or "s.shopee" in post_text.lower() or "lazada" in post_text.lower() or "s.lazada" in post_text.lower()
             if has_existing_link:
                 print("  Skipping affiliate comment: This is a sales/review post (has links/CTA in caption).")
+            elif is_affiliate_opted_out_post(post_id):
+                print("  Skipping affiliate comment: post is in no_affiliate_post_ids.")
             elif comments is not None and not has_affiliate_comment(comments, PAGE_ID):
                 print("  No affiliate comment found on this post. Generating one...")
                 from affiliate_utils import get_all_comments
